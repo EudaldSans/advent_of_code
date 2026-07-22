@@ -5,14 +5,23 @@ from typing import List
 class Decrypter:
     basic_rule_regex = r'(\d+): "(.+)"'
     complex_rule_regex = r'(\d+): ([\d+ |]+)'
+    looped_rule_regex = r'(\d+): ([\d+ ]+) \|([\d+ ]* \1(?: |$)[\d+ ]*)'
+
     def __init__(self, rules: List[str]):
         self.rule_dict = dict()
 
         basic_rules = [rule.rstrip() for rule in rules if re.match(self.basic_rule_regex, rule)]
-        complex_rules = [rule.rstrip() for rule in rules if not re.match(self.basic_rule_regex, rule)]
+        looped_rules = [rule.rstrip() for rule in rules if re.match(self.looped_rule_regex, rule)]
+
+        complex_rules = [rule.rstrip() for rule in rules
+                         if not re.match(self.basic_rule_regex, rule) and not re.match(self.basic_rule_regex, rule)]
 
         for rule in basic_rules:
             self.process_basic_rule(rule)
+
+        for rule in looped_rules:
+            new_rule = self.process_looped_rule(rule)
+            complex_rules.append(new_rule)
 
         pending_rules = complex_rules
 
@@ -25,7 +34,34 @@ class Decrypter:
                 if not added:
                     pending_rules.append(rule)
 
-        print(self.rule_dict)
+        # print(self.rule_dict)
+
+    def process_looped_rule(self, rule: str, max_depth: int = 8) -> str:
+        rule_id, fixed_part, looped_part = re.match(self.looped_rule_regex, rule).groups()
+
+        fixed_part = fixed_part.strip()
+        looped_part = looped_part.strip()
+
+        pattern = rf'^(.*?)(?<!\S){re.escape(rule_id)}(?!\S)(.*)$'
+        match = re.search(pattern, looped_part)
+
+        if not match:
+            raise ValueError(f"Could not find recursive reference to {rule_id} in {looped_part}")
+
+        prefix = match.group(1).strip()
+        suffix = match.group(2).strip()
+
+        expansions = []
+
+        for depth in range(1, max_depth + 1):
+            left_parts = [prefix] * (depth - 1) if prefix else []
+            right_parts = [suffix] * (depth - 1) if suffix else []
+
+            full_chain = left_parts + [fixed_part] + right_parts
+            expansions.append(' '.join(full_chain))
+
+        rule_body = ' | '.join(expansions)
+        return f'{rule_id}: {rule_body}'
 
     def process_basic_rule(self, rule: str):
         rule_id, rule_match = re.match(self.basic_rule_regex, rule).groups()
@@ -62,8 +98,8 @@ class Decrypter:
         return re.fullmatch(rule, message) is not None
 
 
-if __name__ == '__main__':
-    with open('satellite_log.txt', 'r') as rule_set:
+def main(filename:str):
+    with open(filename, 'r') as rule_set:
         lines = rule_set.readlines()
 
     rules = list()
@@ -87,9 +123,14 @@ if __name__ == '__main__':
     for message in messages:
         message = message.rstrip()
         if decrypter.decrypt_message(message):
-            print(f'Message {message}, MATCHES rule 0')
             matches += 1
+            print(f'Message {message} matches rule 0')
         else:
-            print(f'Message {message}, DOES NOT MATCH rule 0')
+            print(f'Message {message} does NOT match rule 0')
 
     print(f'{matches} messages match rule 0')
+
+
+if __name__ == '__main__':
+    main('satellite_log.txt')
+    main('satellite_log_with_loops.txt')
