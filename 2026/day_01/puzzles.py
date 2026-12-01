@@ -1,18 +1,14 @@
 import math
+from collections import defaultdict
 
 
 def main(file_name: str):
     with open(file_name, 'r') as f:
         item_ids = [int(line.rstrip('\n')) for line in f.readlines()]
 
-    item_count = dict()
-
+    item_count = defaultdict(int)
     for item_id in item_ids:
-        if item_count.get(item_id):
-            item_count[item_id] += 1
-
-        else:
-            item_count[item_id] = 1
+        item_count[item_id] += 1
 
     sorted_count = dict(sorted(item_count.items(), key=lambda item: item[1], reverse=True))
     sorted_ids = list(sorted_count.keys())
