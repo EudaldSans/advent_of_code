@@ -12,7 +12,7 @@ def get_distance_from_tile(curr_tile: str, tgt_tile) -> int:
     return distance
 
 
-def run_program(program: str) -> int:
+def run_program(program: str):
     distance = 0
     curr_tile = 'r'
 
